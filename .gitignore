@@ -22,3 +22,24 @@ wheels/
 .vscode/
 venv/
 env/
+# 模型目录（保留目录结构但忽略模型文件）
+models/*
+!models/.gitkeep
+
+# 输出目录（保留目录结构但忽略内容）
+outputs/*
+!outputs/.gitkeep
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# 临时脚本和文档
+cc.sh
+status.sh
+stop_app.sh
+view_logs.sh
+download_models.sh
+findings.md
+progress.md
+task_plan.md
+test_mvp.py
