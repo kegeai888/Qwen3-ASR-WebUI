@@ -1,5 +1,13 @@
 # Qwen3-ASR
 
+> **🎨 WebUI 二次开发版本**
+> 本仓库基于 [Qwen3-ASR](https://github.com/QwenLM/Qwen3-ASR) 进行 WebUI 界面的二次开发和优化。
+> 主要改进：全新双 Tab 卡片式界面设计、模型管理优化、启动时自动预加载模型等。
+> 📖 查看 [用户使用手册.md](./用户使用手册.md) | 📝 查看 [todo.md](./todo.md) 了解开发历史
+> 👨‍💻 二次开发者：科哥 | 微信：312088415 | 公众号：科哥玩AI
+
+---
+
 <br>
 
 <p align="center">
