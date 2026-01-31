@@ -69,12 +69,61 @@ check_and_free_port() {
     echo ""
 }
 
-# [1/4] 检查端口占用
-echo -e "${BLUE}=== [1/4] 检查端口占用 ===${NC}"
+# 函数：清理 GPU 显存（终止占用 GPU 的进程）
+cleanup_gpu() {
+    echo -e "${YELLOW}检查 GPU 显存占用情况...${NC}"
+
+    # 获取占用 GPU 的进程 PID（排除 nvidia 驱动进程）
+    GPU_PIDS=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader 2>/dev/null | tr -d ' ' || true)
+
+    if [ -z "$GPU_PIDS" ]; then
+        echo -e "${GREEN}GPU 显存未被占用${NC}"
+        return
+    fi
+
+    echo -e "${YELLOW}发现以下进程占用 GPU 显存:${NC}"
+    for PID in $GPU_PIDS; do
+        if [ -n "$PID" ]; then
+            PROCESS_INFO=$(ps -p $PID -o comm=,args= 2>/dev/null || echo "未知进程")
+            MEM_USAGE=$(nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader 2>/dev/null | grep "^$PID" | awk -F',' '{print $2}' || echo "未知")
+            echo "  PID $PID: $PROCESS_INFO (显存: $MEM_USAGE)"
+        fi
+    done
+
+    echo -e "${YELLOW}正在终止这些进程以释放 GPU 显存...${NC}"
+    for PID in $GPU_PIDS; do
+        if [ -n "$PID" ]; then
+            echo "  终止进程 $PID..."
+            kill -15 $PID 2>/dev/null || true
+        fi
+    done
+
+    # 等待进程结束
+    sleep 3
+
+    # 强制终止仍在运行的进程
+    for PID in $GPU_PIDS; do
+        if [ -n "$PID" ] && kill -0 $PID 2>/dev/null; then
+            echo -e "${RED}  进程 $PID 未响应，强制终止...${NC}"
+            kill -9 $PID 2>/dev/null || true
+        fi
+    done
+
+    sleep 2
+    echo -e "${GREEN}GPU 显存已清理${NC}"
+    echo ""
+}
+
+# [1/5] 清理 GPU 显存
+echo -e "${BLUE}=== [1/5] 清理 GPU 显存 ===${NC}"
+cleanup_gpu
+
+# [2/5] 检查端口占用
+echo -e "${BLUE}=== [2/5] 检查端口占用 ===${NC}"
 check_and_free_port $WEBUI_PORT "WebUI"
 
-# [2/4] 激活 conda 环境
-echo -e "${BLUE}=== [2/4] 激活 conda 环境 ===${NC}"
+# [3/5] 激活 conda 环境
+echo -e "${BLUE}=== [3/5] 激活 conda 环境 ===${NC}"
 # 初始化 conda（如果需要）
 if [ -f "$HOME/miniconda3/etc/profile.d/conda.sh" ]; then
     source "$HOME/miniconda3/etc/profile.d/conda.sh"
@@ -87,16 +136,16 @@ conda activate base 2>/dev/null || true
 echo -e "${GREEN}Python 版本: $(python --version)${NC}"
 echo ""
 
-# [3/4] 配置环境变量
-echo -e "${BLUE}=== [3/4] 配置环境变量 ===${NC}"
+# [4/5] 配置环境变量
+echo -e "${BLUE}=== [4/5] 配置环境变量 ===${NC}"
 export HF_ENDPOINT=http://hf.x-gpu.com
 export CUDA_VISIBLE_DEVICES=0
 echo "HF_ENDPOINT=$HF_ENDPOINT"
 echo "CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES"
 echo ""
 
-# [4/4] 启动 WebUI
-echo -e "${BLUE}=== [4/4] 启动 WebUI ===${NC}"
+# [5/5] 启动 WebUI
+echo -e "${BLUE}=== [5/5] 启动 WebUI ===${NC}"
 cd "$SCRIPT_DIR"
 
 # 创建日志目录
