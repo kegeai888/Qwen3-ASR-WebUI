@@ -75,8 +75,9 @@ def create_output_panel(has_aligner: bool) -> Tuple:
     result_text = gr.Textbox(label="识别结果", lines=12, interactive=False)
 
     if has_aligner:
-        timestamp_json = gr.JSON(label="时间戳数据（JSON格式）")
-        viz_button = gr.Button("可视化时间戳", variant="secondary", size="sm")
+        # render=False to avoid duplicate rendering - will be rendered in right column
+        timestamp_json = gr.JSON(label="时间戳数据（JSON格式）", render=False)
+        viz_button = gr.Button("可视化时间戳", variant="secondary", size="sm", render=False)
     else:
         timestamp_json = gr.State(None)
         viz_button = gr.State(None)
