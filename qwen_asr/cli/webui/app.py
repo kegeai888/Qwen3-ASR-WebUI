@@ -85,6 +85,7 @@ def create_app(
     aligner_checkpoint: Optional[str] = None,
     backend_kwargs: Optional[Dict[str, Any]] = None,
     aligner_kwargs: Optional[Dict[str, Any]] = None,
+    preload_model: bool = True,
 ) -> Any:
     """
     创建 Gradio 应用
@@ -95,6 +96,7 @@ def create_app(
         aligner_checkpoint: ForcedAligner 模型路径（可选）
         backend_kwargs: 后端参数（可选）
         aligner_kwargs: 对齐器参数（可选）
+        preload_model: 是否在启动时预加载模型（默认: True）
 
     Returns:
         gr.Blocks 应用实例
@@ -118,10 +120,13 @@ def create_app(
     )
     model_manager = ModelManager(config)
 
-    # 构建UI（传递 ModelManager）
-    theme = create_theme()
-    css = get_custom_css()
+    # 预加载模型
+    if preload_model:
+        print(f"🚀 正在预加载模型: {asr_checkpoint}")
+        model_manager.get_model()
+        print(f"✅ 模型加载完成")
 
+    # 构建UI
     demo = build_ui_layout(
         model_manager=model_manager,
         asr_ckpt=asr_checkpoint,
@@ -129,9 +134,9 @@ def create_app(
         aligner_ckpt=aligner_checkpoint,
     )
 
-    # 应用主题和样式
-    demo.theme = theme
-    demo.css = css
+    # 在 Gradio 6.0+ 中，theme 和 css 需要存储为属性，在 launch() 时使用
+    demo._theme = create_theme()
+    demo._css = get_custom_css()
 
     return demo
 
@@ -197,15 +202,28 @@ def launch_app(args: argparse.Namespace) -> int:
     if cuda_devices:
         os.environ["CUDA_VISIBLE_DEVICES"] = cuda_devices
 
+    # 设置离线模式，避免 vLLM 尝试从 HuggingFace 获取模型信息
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["TRANSFORMERS_OFFLINE"] = "1"
+
     # 解析参数
     backend_kwargs = parse_json_dict(args.backend_kwargs, name="--backend-kwargs")
     aligner_kwargs = parse_json_dict(args.aligner_kwargs, name="--aligner-kwargs")
 
+    # 将相对路径转换为绝对路径（vLLM 需要绝对路径）
+    asr_checkpoint = args.asr_checkpoint
+    if asr_checkpoint and not asr_checkpoint.startswith("/") and os.path.exists(asr_checkpoint):
+        asr_checkpoint = os.path.abspath(asr_checkpoint)
+
+    aligner_checkpoint = args.aligner_checkpoint
+    if aligner_checkpoint and not aligner_checkpoint.startswith("/") and os.path.exists(aligner_checkpoint):
+        aligner_checkpoint = os.path.abspath(aligner_checkpoint)
+
     # 创建应用
     demo = create_app(
-        asr_checkpoint=args.asr_checkpoint,
+        asr_checkpoint=asr_checkpoint,
         backend=args.backend,
-        aligner_checkpoint=args.aligner_checkpoint,
+        aligner_checkpoint=aligner_checkpoint,
         backend_kwargs=backend_kwargs,
         aligner_kwargs=aligner_kwargs,
     )
@@ -217,6 +235,12 @@ def launch_app(args: argparse.Namespace) -> int:
         share=args.share,
         ssl_verify=args.ssl_verify,
     )
+
+    # 在 Gradio 6.0+ 中，theme 和 css 通过 launch() 传递
+    if hasattr(demo, '_theme'):
+        launch_kwargs['theme'] = demo._theme
+    if hasattr(demo, '_css'):
+        launch_kwargs['css'] = demo._css
 
     if args.ssl_certfile:
         launch_kwargs["ssl_certfile"] = args.ssl_certfile
